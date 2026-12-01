@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Ma Rétrospective 2025",
-  description: "Votez pour vos plus belles découvertes cinéma de l'année !",
+  description: "Le sondage Ma Rétro 2025 est clos.",
 };
 
 export default function SubmitScreeningsPage() {
   return (
     <>
       <PageHeader text="Ma Rétro 2025">
-        <SousTitre1>Votez pour vos plus belles découvertes&nbsp;!</SousTitre1>
+        <SousTitre1>Le sondage est clos</SousTitre1>
       </PageHeader>
       <MaRetro2025 />
     </>
