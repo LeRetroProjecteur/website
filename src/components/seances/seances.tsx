@@ -291,7 +291,7 @@ export function SeancesGenerator({
                 {screening.notes && (
                   <>
                     {" "}
-                    (<i>{screening.notes}</i>)
+                    <i>({screening.notes})</i>
                   </>
                 )}
                 {i < screenings.length - 1 && " • "}

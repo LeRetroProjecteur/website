@@ -1,8 +1,8 @@
 "use client";
 
-import { capitalize, fromPairs, includes, sortBy, uniqBy } from "lodash-es";
+import { capitalize, sortBy, uniqBy } from "lodash-es";
 import { DateTime } from "luxon";
-import { use, useMemo, useState } from "react";
+import { Fragment, use, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { SuspenseWithLoading } from "@/components/icons/loading";
@@ -11,7 +11,7 @@ import { SeancesGenerator } from "@/components/seances/seances";
 import { BodyCopy } from "@/components/typography/typography";
 import GetHTML from "@/components/util/get-html";
 import IFrame from "@/components/util/iframe";
-import { MovieWithScreeningsSeveralDays, TheaterScreenings } from "@/lib/types";
+import { MovieWithScreeningsSeveralDays } from "@/lib/types";
 import {
   checkNotNull,
   formatLundi,
@@ -20,41 +20,7 @@ import {
   getNextMovieWeek,
 } from "@/lib/utils";
 
-interface Inputs {
-  mercredi: string;
-  jeudi: string;
-  vendredi: string;
-  samedi: string;
-  dimanche: string;
-  lundi: string;
-  mardi: string;
-}
-
-export function DayMovie({
-  movie,
-  day,
-  showtimesTheaters,
-  isLast,
-}: {
-  movie: MovieWithScreeningsSeveralDays;
-  day: DateTime;
-  showtimesTheaters: TheaterScreenings[];
-  isLast: boolean;
-}) {
-  return (
-    <>
-      <div style={{ fontWeight: 700, textDecoration: "underline" }}>
-        {capitalize(formatLundi1Janvier(day))}
-      </div>
-      <div style={{ fontWeight: 700 }}>
-        <i style={{ textTransform: "uppercase" }}>{movie.title}</i>,{" "}
-        {movie.directors} ({movie.year})
-      </div>
-      <SeancesGenerator screenings={showtimesTheaters} />
-      {!isLast && <div>&bull;</div>}
-    </>
-  );
-}
+type Inputs = Record<string, string>;
 
 export function DaysMovies({
   week,
@@ -65,31 +31,33 @@ export function DaysMovies({
   dayValues: string[];
   moviesById: { [key: string]: MovieWithScreeningsSeveralDays };
 }) {
+  const entries = week
+    .map((day, i) => {
+      if (dayValues[i] == null || dayValues[i] === "") return null;
+      const movie = checkNotNull(moviesById[dayValues[i]]);
+      const showtimesTheaters = sortBy(
+        uniqBy(movie.showtimes_by_day[formatYYYYMMDD(day)], "name"),
+        "name",
+      );
+      return { day, movie, showtimesTheaters };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry != null);
+
   return (
     <>
-      {week.map((day, i) => {
-        if (dayValues[i] == null || dayValues[i] === "") {
-          return null;
-        } else {
-          const movie = checkNotNull(moviesById[dayValues[i]]);
-          const showtimesTheaters = sortBy(
-            uniqBy(
-              movie.showtimes_by_day[formatYYYYMMDD(day)],
-              (showtimesTheater) => showtimesTheater.name,
-            ),
-            (showtimesTheater) => showtimesTheater.name,
-          );
-          return (
-            <DayMovie
-              key={i}
-              movie={movie}
-              showtimesTheaters={showtimesTheaters}
-              day={day}
-              isLast={i == week.length - 1}
-            />
-          );
-        }
-      })}
+      {entries.map((entry, i) => (
+        <Fragment key={entry.day.toISO()}>
+          <div style={{ fontWeight: 700, textDecoration: "underline" }}>
+            {capitalize(formatLundi1Janvier(entry.day))}
+          </div>
+          <div style={{ fontWeight: 700 }}>
+            <i style={{ textTransform: "uppercase" }}>{entry.movie.title}</i>,{" "}
+            {entry.movie.directors} ({entry.movie.year})
+          </div>
+          <SeancesGenerator screenings={entry.showtimesTheaters} />
+          {i < entries.length - 1 && <div>&bull;</div>}
+        </Fragment>
+      ))}
     </>
   );
 }
@@ -106,10 +74,7 @@ export function SemaineCinema({
 
   const week = useMemo(() => getNextMovieWeek(), []);
 
-  const days: Array<keyof Inputs> = useMemo(
-    () => week.map((day) => formatLundi(day) as keyof Inputs),
-    [week],
-  );
+  const days = useMemo(() => week.map((day) => formatLundi(day)), [week]);
 
   const dayValues = watch(days);
 
@@ -117,63 +82,54 @@ export function SemaineCinema({
     () =>
       week.map((date) => {
         const dateString = formatYYYYMMDD(date);
-        return movies.filter(({ showtimes_by_day }) =>
-          includes(Object.keys(showtimes_by_day), dateString),
+        return movies.filter(
+          ({ showtimes_by_day }) => dateString in showtimes_by_day,
         );
       }),
     [week, movies],
   );
 
   const moviesById = useMemo(
-    () => fromPairs(movies.map((movie) => [movie.id, movie])),
+    () => Object.fromEntries(movies.map((movie) => [movie.id, movie])),
     [movies],
   );
 
   return (
-    <>
-      <TwoColumnPage
-        left={
-          <>
-            {days.map((day, i) => (
-              <div key={day} className="flex flex-col pb-10px">
-                <BodyCopy>{capitalize(day)}</BodyCopy>
-                <select id={day} {...register(day)}>
-                  [<option value="">-----</option>
-                  {sortBy(moviesByDay[i], (movie) => [movie.title]).map(
-                    (movie) => (
-                      <option value={movie.id} key={movie.id}>
-                        {movie.title}, {movie.directors} ({movie.year})
-                      </option>
-                    ),
-                  )}
-                  ]
-                </select>
-              </div>
-            ))}
-          </>
-        }
-        right={
-          <>
-            <div className="flex grow">
-              <IFrame html={html}></IFrame>
+    <TwoColumnPage
+      left={
+        <>
+          {days.map((day, i) => (
+            <div key={day} className="flex flex-col pb-10px">
+              <BodyCopy>{capitalize(day)}</BodyCopy>
+              <select {...register(day)}>
+                <option value="">-----</option>
+                {sortBy(moviesByDay[i], (movie) => movie.title).map((movie) => (
+                  <option value={movie.id} key={movie.id}>
+                    {movie.title}, {movie.directors} ({movie.year})
+                  </option>
+                ))}
+              </select>
             </div>
-          </>
-        }
-      >
-        <div className="border-b py-20px font-mono">{html}</div>
-        <GetHTML onChange={setHtml}>
-          <div
-            style={{ textAlign: "center", color: "#4d4d4d", lineHeight: 1.5 }}
-          >
-            <DaysMovies
-              week={week}
-              dayValues={dayValues}
-              moviesById={moviesById}
-            />
-          </div>
-        </GetHTML>
-      </TwoColumnPage>
-    </>
+          ))}
+        </>
+      }
+      right={
+        <div className="flex grow">
+          <IFrame html={html}></IFrame>
+        </div>
+      }
+    >
+      <div className="border-b py-20px font-mono">{html}</div>
+      <GetHTML onChange={setHtml}>
+        <div style={{ textAlign: "center", color: "#4d4d4d", lineHeight: 1.5 }}>
+          <DaysMovies
+            week={week}
+            dayValues={dayValues}
+            moviesById={moviesById}
+          />
+        </div>
+      </GetHTML>
+    </TwoColumnPage>
   );
 }
 
