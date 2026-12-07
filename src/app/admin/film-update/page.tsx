@@ -59,10 +59,17 @@ function DocumentUpdate() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
+  const resetDocument = () => {
+    setDocumentData(null);
+    setSelectedFields(new Set());
+    setUpdatedValues({});
+  };
   const setSearchFind = (st: string, id: string = "") => {
     setQuery(st);
     setMovieId(id);
     setShowResults(true);
+    resetDocument();
+    setMessage({ text: "", type: "" });
   };
 
   const loadDocument = async () => {
@@ -108,19 +115,16 @@ function DocumentUpdate() {
   };
 
   const toggleField = (field: string) => {
+    const isSelected = selectedFields.has(field);
     setSelectedFields((prev) => {
       const next = new Set(prev);
-      if (next.has(field)) {
-        next.delete(field);
-        setUpdatedValues((v) => {
-          const { [field]: _, ...rest } = v;
-          return rest;
-        });
-      } else {
-        next.add(field);
-      }
+      if (isSelected) next.delete(field);
+      else next.add(field);
       return next;
     });
+    if (isSelected) {
+      setUpdatedValues(({ [field]: _, ...rest }) => rest);
+    }
   };
 
   const updateFieldValue = (field: string, value: unknown) => {
@@ -178,7 +182,6 @@ function DocumentUpdate() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
-        mode: "cors",
       });
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -190,9 +193,7 @@ function DocumentUpdate() {
       setQuery("");
       setMovieId("");
       setShowResults(false);
-      setDocumentData(null);
-      setSelectedFields(new Set());
-      setUpdatedValues({});
+      resetDocument();
     } catch (error) {
       console.error("Error updating document:", error);
       setMessage({
@@ -233,31 +234,29 @@ function DocumentUpdate() {
               nbResults={5}
               query={query}
               onClick={(m) => {
+                const movie = m as SearchMovie;
                 setSearchFind(
-                  (m as SearchMovie).title +
-                    ", " +
-                    (m as SearchMovie).directors +
-                    " (" +
-                    (m as SearchMovie).year +
-                    ")",
-                  (m as SearchMovie).id,
+                  `${movie.title}, ${movie.directors} (${movie.year})`,
+                  movie.id,
                 );
                 setShowResults(false);
               }}
             />
           )}
         </div>
-        <TextBox
-          onClick={!isLoading ? loadDocument : undefined}
-          className={`bg-retro-gray text-white ${
-            isLoading ? "opacity-50" : ""
-          }`}
-        >
-          {isLoading ? "En attente..." : "Modifier les informations de ce film"}
-        </TextBox>
+        {!documentData && (
+          <TextBox
+            onClick={!isLoading ? loadDocument : undefined}
+            className={`bg-retro-gray text-white ${
+              isLoading ? "opacity-50" : ""
+            }`}
+          >
+            {isLoading ? "En attente..." : "Modifier les infos du film"}
+          </TextBox>
+        )}
         {message.text && (
           <div
-            className={`my-4 p-4 ${
+            className={`p-16px ${
               message.type === "success"
                 ? "bg-green-100 text-green-800"
                 : "bg-red-100 text-red-800"
@@ -279,22 +278,22 @@ function DocumentUpdate() {
           <div className="flex flex-col">
             <div className="border-y py-6px text-13px uppercase text-retro-gray">
               <div className="flex flex-nowrap items-center gap-x-5px">
-                <div className="w-[16px] shrink-0" />
-                <div className="w-[120px] shrink-0">Champ</div>
+                <div className="w-16px shrink-0" />
+                <div className="w-120px shrink-0">Champ</div>
                 <div className="flex grow basis-0">Donnée brute</div>
                 <div className="flex grow basis-0">Correction manuelle</div>
               </div>
             </div>
             {getSortedFieldNames().map((field) => (
               <div key={field} className="border-b py-6px">
-                <div className="flex flex-nowrap items-start gap-x-5px">
+                <div className="flex flex-nowrap items-center gap-x-5px">
                   <input
                     type="checkbox"
                     checked={selectedFields.has(field)}
                     onChange={() => toggleField(field)}
-                    className="mt-[3px] h-[14px] w-[16px] shrink-0"
+                    className="h-14px w-16px shrink-0"
                   />
-                  <div className="w-[120px] shrink-0 text-13px font-medium">
+                  <div className="w-120px shrink-0 text-13px font-medium">
                     {field}
                   </div>
                   <div className="flex grow basis-0 break-all text-13px">
@@ -321,7 +320,7 @@ function DocumentUpdate() {
                             updateFieldValue(field, e.target.value);
                           }
                         }}
-                        className="min-h-20 w-full border text-13px"
+                        className="min-h-80px w-full border text-13px"
                       />
                     ) : (
                       <input
@@ -347,19 +346,17 @@ function DocumentUpdate() {
               <div className="border-y py-6px text-13px uppercase text-retro-gray">
                 Aperçu des modifications
               </div>
-              <pre className="overflow-x-auto border-b bg-retro-pale-green p-4 font-mono text-xs">
+              <pre className="overflow-x-auto border-b bg-retro-pale-green p-16px font-mono text-12px">
                 {JSON.stringify(generateUpdatePayload(), null, 2)}
               </pre>
             </div>
           )}
           {selectedFields.size > 0 && (
             <TextBox
-              onClick={!isLoading ? updateDocument : undefined}
-              className={`bg-retro-gray text-white ${
-                isLoading ? "opacity-50" : ""
-              }`}
+              onClick={updateDocument}
+              className="bg-retro-gray text-white"
             >
-              {isLoading ? "En attente..." : "Appliquer les modifications"}
+              Appliquer les modifications
             </TextBox>
           )}
         </div>
