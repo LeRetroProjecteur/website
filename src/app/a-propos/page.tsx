@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ReactNode } from "react";
 
 import { TwoColumnPage } from "@/components/layout/page";
 import PageHeader from "@/components/layout/page-header";
@@ -19,8 +20,8 @@ export const metadata: Metadata = {
 export default function AProposPage() {
   return (
     <>
-      <PageHeader text="à propos">
-        <SousTitre1>qui sommes nous ?</SousTitre1>
+      <PageHeader text="À propos">
+        <SousTitre1>Qui sommes-nous&nbsp;?</SousTitre1>
       </PageHeader>
       <TwoColumnPage left={<Project />} right={<Team />} />
     </>
@@ -41,7 +42,7 @@ function Project() {
         </BodyCopy>
       </div>
       <div>
-        <SectionTitle>contactez-nous</SectionTitle>
+        <SectionTitle>Contactez-nous</SectionTitle>
         <div className="py-20px lg:border-b">
           <BodyCopy>
             Une séance manquante, une erreur sur le site, un projet à nous
@@ -65,7 +66,7 @@ const teamMembers: {
   name: string;
   role: string;
   socialsIntro?: string;
-  socials: { name: string; link: string }[];
+  socials?: { name: string; link: string }[];
   films: { name: string; id: string }[];
 }[] = [
   {
@@ -102,7 +103,6 @@ const teamMembers: {
   {
     name: "Ugo Tanielian",
     role: "Rédacteur et Technologiste",
-    socials: [],
     films: [
       { name: "Il était une fois dans l'Ouest", id: "etait-fois-ouest-1968" },
       { name: "John McCabe", id: "john-mccabe-1971" },
@@ -127,84 +127,60 @@ const teamMembers: {
   {
     name: "Jonathan Roitgrund",
     role: "Développeur",
-    socials: [],
     films: [
       { name: "After Hours", id: "after-hours-1985" },
       { name: "Stranger than Paradise", id: "stranger-than-paradise-1984" },
       { name: "Ça tourne à Manhattan", id: "ca-tourne-manhattan-1995" },
     ],
   },
-  {
-    name: "Léonard Faugières",
-    role: "Rédacteur, Partenariats",
-    socials: [],
-    films: [
-      { name: "Nos années sauvages", id: "nos-annees-sauvages-1990" },
-      { name: "Bleu", id: "trois-couleurs-bleu-1993" },
-      { name: "Série Noire", id: "serie-noire-1979" },
-      { name: "Nous avons gagné ce soir", id: "gagne-soir-1949" },
-    ],
-  },
-  {
-    name: "Elias Leinenweber",
-    role: "Rédacteur",
-    socials: [
-      { name: "Letterboxd", link: "https://letterboxd.com/lynchfanclubvie/" },
-    ],
-    films: [
-      { name: "My Darling Clementine", id: "la-poursuite-infernale-1946" },
-      { name: "La Fureur de Vivre", id: "fureur-vivre-1955" },
-      {
-        name: "Docteur Jerry et Mister Love",
-        id: "docteur-jerry-mister-love-1963",
-      },
-      { name: "Conte d'été", id: "conte-d-ete-1996" },
-    ],
-  },
 ];
+
+function commaJoin(items: ReactNode[]): ReactNode[] {
+  return items.flatMap((item, i) => (i > 0 ? [", ", item] : [item]));
+}
 
 function Team() {
   return (
     <>
-      <SectionTitle>l&apos;équipe du rétro</SectionTitle>
+      <SectionTitle>L&apos;équipe du Rétro</SectionTitle>
       {teamMembers.map((teamMember) => (
         <div key={teamMember.name} className="border-b py-17px text-center">
           <BodyCopy>
             <div>{teamMember.name}</div>
             <div className="uppercase">{teamMember.role}</div>
-            {teamMember.socials.length > 0 && (
+            {teamMember.socials?.length ? (
               <div>
-                {teamMember.socialsIntro != null
-                  ? teamMember.socialsIntro
-                  : "Retrouvez-moi sur "}
-                {teamMember.socials.map((social, i) => [
-                  i > 0 && " & ",
-                  <a
-                    key={social.name}
-                    href={social.link}
-                    className="underline"
-                    target="_blank"
-                  >
-                    {social.name}
-                  </a>,
-                ])}
+                {teamMember.socialsIntro ?? "Retrouvez-moi sur "}
+                {commaJoin(
+                  teamMember.socials.map((social) => (
+                    <a
+                      key={social.name}
+                      href={social.link}
+                      className="underline"
+                      target="_blank"
+                    >
+                      {social.name}
+                    </a>
+                  )),
+                )}
               </div>
-            )}
+            ) : null}
             <Image
-              className="mt-[-0.1875rem] inline-block h-21px w-auto w-auto pr-5px"
+              className="mt-[-0.1875rem] inline-block h-21px w-auto pr-5px"
               alt="coup de coeur"
               src={coupDeCoeur}
             />{" "}
-            {teamMember.films.map((film, i) => [
-              i > 0 && ", ",
-              <Link
-                key={film.name}
-                href={"/film/" + film.id}
-                className="italic underline"
-              >
-                {film.name}
-              </Link>,
-            ])}
+            {commaJoin(
+              teamMember.films.map((film) => (
+                <Link
+                  key={film.name}
+                  href={`/film/${film.id}`}
+                  className="italic underline"
+                >
+                  {film.name}
+                </Link>
+              )),
+            )}
           </BodyCopy>
         </div>
       ))}
