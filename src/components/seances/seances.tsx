@@ -18,7 +18,7 @@ import {
 } from "../seance-dialog/seance-dialog";
 import { CalendrierCopy } from "../typography/typography";
 
-function getSortedTheaters(screenings: TheaterScreenings[]) {
+export function getSortedTheaters(screenings: TheaterScreenings[]) {
   return sortBy(screenings, (theater) =>
     min(Object.values(theater.seances).map((s) => s.time)),
   ).map((theater) => ({
@@ -266,40 +266,5 @@ function SeancesTheater({
         ))}
       </div>
     </div>
-  );
-}
-
-export function SeancesGenerator({
-  screenings,
-}: {
-  screenings: TheaterScreenings[];
-}) {
-  const sortedTheaters = useMemo(
-    () => getSortedTheaters(screenings),
-    [screenings],
-  );
-  return (
-    <>
-      {sortedTheaters.map((theater) => {
-        const screenings = Object.values(theater.seances);
-        return (
-          <div key={theater.name}>
-            {theater.name} ({transformZipcode(theater.zipcode)})&nbsp;:{" "}
-            {screenings.map((screening, i) => (
-              <span key={screening.time}>
-                {floatHourToString(screening.time)}
-                {screening.notes && (
-                  <>
-                    {" "}
-                    (<i>{screening.notes}</i>)
-                  </>
-                )}
-                {i < screenings.length - 1 && " • "}
-              </span>
-            ))}
-          </div>
-        );
-      })}
-    </>
   );
 }
