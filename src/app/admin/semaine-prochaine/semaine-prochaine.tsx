@@ -1,6 +1,6 @@
 "use client";
 
-import { flatten, groupBy, sortBy, uniq } from "lodash-es";
+import { groupBy, sortBy, uniq } from "lodash-es";
 import { use, useMemo } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -13,16 +13,12 @@ import { MovieWithScreeningsSeveralDays } from "@/lib/types";
 import { floatHourToString, safeDate } from "@/lib/utils";
 
 type SeanceSpeciale = {
+  movie: MovieWithScreeningsSeveralDays;
   cinema: string;
   zipcode: string;
   day: string;
   time: number;
   notes: string;
-};
-
-type SeanceSpecialeItem = {
-  movie: MovieWithScreeningsSeveralDays;
-  screenings: SeanceSpeciale[];
 };
 
 type RetrospectiveItem = {
@@ -56,18 +52,19 @@ export function Evenements({
 }) {
   const movies = use(moviesPromise);
 
-  const formatDay = (day: string) => safeDate(day).toFormat("EEEE d MMMM");
+  const formatDay = (day: string) =>
+    safeDate(day).toFormat("ccc d MMM").replaceAll(".", "");
 
   const seancesSpeciales = useMemo(() => {
-    const items: SeanceSpecialeItem[] = [];
+    const items: SeanceSpeciale[] = [];
 
     for (const movie of movies) {
-      const screenings: SeanceSpeciale[] = [];
       for (const [day, theaters] of Object.entries(movie.showtimes_by_day)) {
         for (const theater of theaters) {
           for (const seance of Object.values(theater.seances)) {
             if (seance.notes != null) {
-              screenings.push({
+              items.push({
+                movie,
                 cinema: theater.preposition_and_name,
                 zipcode: theater.zipcode,
                 day,
@@ -78,28 +75,20 @@ export function Evenements({
           }
         }
       }
-      if (screenings.length > 0) {
-        items.push({
-          movie,
-          screenings: sortBy(screenings, ["day", "time"]),
-        });
-      }
     }
 
-    return sortBy(items, (item) => item.movie.title);
+    return sortBy(items, ["day", "time"]);
   }, [movies]);
 
   const retrospectives = useMemo(() => {
-    const movieCinemaPairs = flatten(
-      movies.map((movie) =>
-        flatten(Object.values(movie.showtimes_by_day)).map(
-          ({ preposition_and_name, zipcode }) => ({
-            movie,
-            cinema: preposition_and_name,
-            zipcode,
-          }),
-        ),
-      ),
+    const movieCinemaPairs = movies.flatMap((movie) =>
+      Object.values(movie.showtimes_by_day)
+        .flat()
+        .map(({ preposition_and_name, zipcode }) => ({
+          movie,
+          cinema: preposition_and_name,
+          zipcode,
+        })),
     );
 
     const groupedByCinemaAndDirector = groupBy(
@@ -129,7 +118,11 @@ export function Evenements({
       Object.entries(groupedByDirector).map(
         ([director, groups]): RetrospectiveItem => ({
           director,
-          movies: uniq(flatten(groups.map((g) => g.movies))),
+          movies: sortBy(uniq(groups.flatMap((g) => g.movies)), (movie) => [
+            movie.year,
+            movie.directors,
+            movie.title,
+          ]),
           cinemas: groups.map((g) => ({
             name: g.cinema,
             zipcode: g.zipcode,
@@ -146,36 +139,25 @@ export function Evenements({
     if (seancesSpeciales.length === 0) return "";
     const header = `\n<h2 class="null" style="text-align: center;">\n<strong>Séances spéciales</strong>\n</h2>`;
     const items = seancesSpeciales
-      .map((item) => {
-        const screeningLines = item.screenings
-          .map(
-            (s) =>
-              `<a href="https://leretroprojecteur.com/film/${
-                item.movie.id
-              }"><u><em>${item.movie.title}</em></u></a> (${
-                item.movie.year
-              }) de ${item.movie.directors} — ${formatDay(
-                s.day,
-              )}, ${floatHourToString(s.time)} ${
-                s.cinema
-              } (${renderToStaticMarkup(transformZipcode(s.zipcode))}) — ${
-                s.notes
-              }`,
-          )
-          .join("<br/>");
-        return `<p style="text-align: center;">${screeningLines}</p>`;
-      })
+      .map(
+        (s) =>
+          `<p style="text-align: center;"><a href="https://leretroprojecteur.com/film/${
+            s.movie.id
+          }"><u><em>${s.movie.title}</em></u></a> (${s.movie.year}) de ${
+            s.movie.directors
+          } — ${formatDay(s.day)}, ${floatHourToString(s.time)} ${
+            s.cinema
+          } (${renderToStaticMarkup(transformZipcode(s.zipcode))}) — ${
+            s.notes
+          }</p>`,
+      )
       .join("");
     return header + items;
   })();
 
   const retrospectivesHtml = retrospectives
     .map((retro, index) => {
-      const movieLinks = sortBy(retro.movies, (movie) => [
-        movie.year,
-        movie.directors,
-        movie.title,
-      ])
+      const movieLinks = retro.movies
         .map(
           (movie, i, movies) =>
             `<a href="https://leretroprojecteur.com/film/${movie.id}">` +
@@ -211,16 +193,14 @@ export function Evenements({
       <div className="flex flex-col gap-y-10px py-20px">
         <div>
           <div className="font-bold">Séances spéciales</div>
-          {seancesSpeciales.map((item, i) =>
-            item.screenings.map((s, j) => (
-              <div key={`${i}-${j}`}>
-                &bull; <i>{item.movie.title}</i> ({item.movie.year}) de{" "}
-                {item.movie.directors} — {formatDay(s.day)},{" "}
-                {floatHourToString(s.time)} {s.cinema} (
-                {transformZipcode(s.zipcode)}) — {s.notes}
-              </div>
-            )),
-          )}
+          {seancesSpeciales.map((s, i) => (
+            <div key={i}>
+              &bull; <i>{s.movie.title}</i> ({s.movie.year}) de{" "}
+              {s.movie.directors} — {formatDay(s.day)},{" "}
+              {floatHourToString(s.time)} {s.cinema} (
+              {transformZipcode(s.zipcode)}) — {s.notes}
+            </div>
+          ))}
         </div>
         {retrospectives.map((retro, i) => (
           <div key={i}>
@@ -237,11 +217,7 @@ export function Evenements({
                 </span>
               ))}
             </div>
-            {sortBy(retro.movies, (movie) => [
-              movie.year,
-              movie.directors,
-              movie.title,
-            ]).map((movie, i, movies) => (
+            {retro.movies.map((movie, i, movies) => (
               <span key={i}>
                 <i>{movie.title}</i> ({movie.year})
                 {i < movies.length - 1 ? ", " : ""}
