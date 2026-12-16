@@ -194,7 +194,7 @@ function AddToCalendar({
 }: {
   seance: DialogSeance;
 }) {
-  const eventMinutes = duration == null ? 120 : Math.round(duration / 60) + 15;
+  const eventMinutes = duration == null ? 120 : duration + 15;
   const calendarEvent: CalendarEvent = {
     title: `${title}, ${directors} (${year})`,
     start: movieDate.toISO(),
