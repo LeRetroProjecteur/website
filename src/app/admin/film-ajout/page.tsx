@@ -94,9 +94,7 @@ function AddMovie() {
         title: formData.title,
         directors: formData.director,
         year: formData.year ? Number(formData.year) : undefined,
-        duration: formData.duration
-          ? Number(formData.duration) * 60
-          : undefined,
+        duration: formData.duration ? Number(formData.duration) : undefined,
         allocine_id: formData.allocine_id,
         status: "add",
       };
