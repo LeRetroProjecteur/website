@@ -5,10 +5,7 @@ import { min, sortBy, take } from "lodash-es";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import React from "react";
 
-import {
-  transformZipcode,
-  transformZipcodeToString,
-} from "@/components/theaters/theaters";
+import { transformZipcode } from "@/components/theaters/theaters";
 import { TheaterScreenings } from "@/lib/types";
 import { useHash } from "@/lib/useHash";
 import { floatHourToString, safeDate } from "@/lib/utils";
@@ -21,7 +18,7 @@ import {
 } from "../seance-dialog/seance-dialog";
 import { CalendrierCopy } from "../typography/typography";
 
-function getSortedTheaters(screenings: TheaterScreenings[]) {
+export function getSortedTheaters(screenings: TheaterScreenings[]) {
   return sortBy(screenings, (theater) =>
     min(Object.values(theater.seances).map((s) => s.time)),
   ).map((theater) => ({
@@ -139,14 +136,14 @@ function toSeance({
   movie,
   time,
   theaterName,
-  theaterArdmt,
+  theaterZipcode,
   notes,
 }: {
   day: string;
   movie: DialogMovie;
   time: number;
   theaterName: string;
-  theaterArdmt: string;
+  theaterZipcode: string;
   notes?: string;
 }) {
   const date = safeDate(day).set({
@@ -156,7 +153,7 @@ function toSeance({
   return {
     movieDate: date,
     movieTheater: theaterName,
-    movieTheaterArdmt: theaterArdmt,
+    movieTheaterZipcode: theaterZipcode,
     movie,
     movieNote: notes || "",
   };
@@ -185,7 +182,7 @@ function SeancesTheater({
           day,
           time,
           theaterName: showtimesTheater.name,
-          theaterArdmt: transformZipcodeToString(showtimesTheater.zipcode),
+          theaterZipcode: showtimesTheater.zipcode,
         }),
       );
     },
@@ -203,7 +200,7 @@ function SeancesTheater({
         movie,
         time,
         theaterName: showtimesTheater.name,
-        theaterArdmt: transformZipcodeToString(showtimesTheater.zipcode),
+        theaterZipcode: showtimesTheater.zipcode,
         notes,
       });
       if ((await hashSeance(seance)) === hash) {
@@ -269,40 +266,5 @@ function SeancesTheater({
         ))}
       </div>
     </div>
-  );
-}
-
-export function SeancesGenerator({
-  screenings,
-}: {
-  screenings: TheaterScreenings[];
-}) {
-  const sortedTheaters = useMemo(
-    () => getSortedTheaters(screenings),
-    [screenings],
-  );
-  return (
-    <>
-      {sortedTheaters.map((theater) => {
-        const screenings = Object.values(theater.seances);
-        return (
-          <div key={theater.name}>
-            {theater.name} ({transformZipcode(theater.zipcode)})&nbsp;:{" "}
-            {screenings.map((screening, i) => (
-              <span key={screening.time}>
-                {floatHourToString(screening.time)}
-                {screening.notes && (
-                  <>
-                    {" "}
-                    (<i>{screening.notes}</i>)
-                  </>
-                )}
-                {i < screenings.length - 1 && " • "}
-              </span>
-            ))}
-          </div>
-        );
-      })}
-    </>
   );
 }
